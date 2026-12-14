@@ -1,0 +1,438 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Nombres 3D para lápiz</title>
+<meta name="claude:search" content="Generador de nombres en 3D huecos por los que pasa un lápiz. Escribes uno o varios nombres, ajustas fuente, tamaño y el agujero del lápiz, ves una vista 3D giratoria y descargas archivos STL listos para imprimir en una impresora 3D. Parecido a un personalizador de llaveros o etiquetas con nombre.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@700;800&family=Nunito:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE: alegre y escolar, pero una herramienta precisa de taller.
+   IDEA: la etiqueta de nombre que el lápiz de un niño atraviesa.
+   PICTURE: el nombre en 3D atravesado por un lápiz que gira en vivo.
+   COLOUR and TYPE: amarillo lápiz como campo, tinta casi negra, rosa como acento; Baloo 2 gordita + Nunito.
+   LAYOUT: título breve, visor grande a la izquierda, controles en una columna a la derecha; se apilan en móvil. */
+:root{color-scheme:light dark;--bg:light-dark(#fff8e1,#15161c);--panel:light-dark(#ffffff,#1f2029);--ink:light-dark(#16171f,#f3f1ea);--soft:light-dark(#5b5d6b,#a9abb8);--line:light-dark(#ecdfb4,#33354a);--yel:#ffc928;--pink:#ff3d8b;--view:light-dark(#ffe38a,#262838)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Nunito,system-ui,sans-serif;overflow-x:clip}
+h1,h2{font-family:"Baloo 2",Nunito,sans-serif;line-height:1.05;margin:0;text-wrap:balance}
+h1{font-size:clamp(32px,5vw,48px);font-weight:800}
+h2{font-size:20px;font-weight:800;margin-bottom:6px}
+.top{padding:clamp(20px,3vw,36px) max(4vw,16px) 12px;max-width:1320px;margin:auto;display:flex;flex-wrap:wrap;gap:8px 24px;align-items:flex-end;justify-content:space-between}
+.top p{margin:0;color:var(--soft);max-width:60ch}
+main{max-width:1320px;margin:auto;padding:8px max(4vw,16px) 40px;display:grid;grid-template-columns:minmax(0,1.6fr) minmax(300px,1fr);gap:20px;align-items:start}
+.stage{position:sticky;top:12px;background:var(--view);border-radius:22px;overflow:hidden;min-height:440px;height:min(68vh,620px);box-shadow:0 10px 0 var(--yel) inset}
+.stage canvas{position:absolute;inset:0;width:100%!important;height:100%!important;touch-action:none}
+.hud{position:absolute;left:14px;right:14px;bottom:12px;display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:space-between;pointer-events:none}
+.hud>*{pointer-events:auto}
+.tag{background:var(--panel);border-radius:999px;padding:6px 12px;font-size:13px;font-weight:700;box-shadow:0 2px 8px #0002;white-space:nowrap}
+.load{position:absolute;inset:0;display:grid;place-items:center;font-weight:700;color:var(--soft)}
+.load[hidden]{display:none}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chip{border:2px solid transparent;background:var(--panel);color:var(--ink);border-radius:999px;padding:6px 12px;min-height:36px;font:700 14px Nunito,sans-serif;cursor:pointer;box-shadow:0 2px 8px #0002}
+.chip[aria-pressed=true]{border-color:var(--pink)}
+aside{display:grid;gap:14px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:16px}
+label{display:block;font-weight:700;font-size:14px;margin:10px 0 4px}
+label:first-of-type{margin-top:0}
+.hint{color:var(--soft);font-size:13px;margin:4px 0 0}
+textarea,select,input[type=number]{width:100%;font:16px Nunito,sans-serif;color:var(--ink);background:var(--bg);border:2px solid var(--line);border-radius:12px;padding:10px 12px;min-height:44px}
+textarea{min-height:120px;resize:vertical;font-weight:700;letter-spacing:.02em}
+:focus-visible{outline:3px solid var(--pink);outline-offset:2px}
+.row{display:grid;grid-template-columns:minmax(0,1fr) 84px;gap:10px;align-items:center}
+input[type=range]{width:100%;accent-color:var(--pink);height:32px}
+.grid2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 12px}
+.check{display:flex;gap:8px;align-items:center;font-weight:600;font-size:15px;margin:10px 0 0;min-height:32px}
+.check input{width:20px;height:20px;accent-color:var(--pink)}
+.btn{display:block;width:100%;border:0;border-radius:14px;padding:14px 16px;min-height:52px;font:800 18px "Baloo 2",Nunito,sans-serif;cursor:pointer;background:var(--pink);color:#fff;box-shadow:0 4px 0 #c01d63}
+.btn:active{transform:translateY(2px);box-shadow:0 2px 0 #c01d63}
+.btn.alt{background:var(--yel);color:#16171f;box-shadow:0 4px 0 #c99600;margin-top:10px}
+.msg{font-size:14px;margin:10px 0 0;min-height:1.5em}
+.warn{color:#c2410c;font-weight:700}
+details{margin-top:4px}summary{cursor:pointer;font-weight:700;min-height:32px}
+.tips{margin:0;padding-left:18px;color:var(--soft);font-size:14px}
+@media(max-width:860px){main{grid-template-columns:minmax(0,1fr)}.stage{position:relative;top:0;height:56vh;min-height:340px}}
+@media (prefers-reduced-motion:reduce){.btn:active{transform:none}}
+.home{display:inline-flex;align-items:center;min-height:36px;font-weight:700;font-size:14px;color:var(--soft);text-decoration:none;margin-bottom:6px;width:100%}.home:hover{color:var(--ink)}
+</style>
+</head>
+<body>
+<header class="top">
+  <a class="home" href="../">← Todas las herramientas</a>
+  <h1>Nombres 3D para lápiz</h1>
+  <p>Escribe los nombres, ajusta el agujero a tu lápiz y descarga los STL. El lápiz pasa por dentro de las letras.</p>
+</header>
+<main>
+  <section class="stage" id="stage" aria-label="Vista 3D">
+    <div class="load" id="load">Cargando…</div>
+    <div class="hud">
+      <div class="chips" id="chips"></div>
+      <span class="tag" id="dims">—</span>
+    </div>
+  </section>
+  <aside>
+    <div class="card">
+      <h2>Nombres</h2>
+      <label for="names">Uno por línea</label>
+      <textarea id="names" spellcheck="false">SOFÍA
+MATEO
+VALENTINA
+NICOLÁS</textarea>
+      <div class="grid2">
+        <div><label for="font">Fuente</label>
+          <select id="font">
+            <option value="droid_sans_bold">Redonda (Droid Sans)</option>
+            <option value="helvetiker_bold">Clásica (Helvetiker)</option>
+            <option value="optimer_bold">Elegante (Optimer)</option>
+          </select></div>
+        <div><label for="color">Color de vista</label>
+          <select id="color">
+            <option value="auto">Variado</option>
+            <option value="#ff3d8b">Rosa</option><option value="#f9a8d4">Rosa claro</option>
+            <option value="#2f6bff">Azul</option><option value="#1e3a8a">Azul oscuro</option>
+            <option value="#22c55e">Verde</option><option value="#a855f7">Morado</option>
+          </select></div>
+      </div>
+      <label class="check"><input type="checkbox" id="upper" checked> Todo en mayúsculas</label>
+      <p class="hint" id="warn"></p>
+    </div>
+    <div class="card">
+      <h2>Letras</h2>
+      <label for="size">Alto de letra (mm)</label>
+      <div class="row"><input type="range" id="size" min="12" max="26" step="0.5" value="16"><input type="number" data-for="size" min="12" max="26" step="0.5" value="16"></div>
+      <label for="extra">Grosor extra (mm)</label>
+      <div class="row"><input type="range" id="extra" min="0" max="6" step="0.2" value="0"><input type="number" data-for="extra" min="0" max="6" step="0.2" value="0"></div>
+      <p class="hint">El grosor mínimo lo da el agujero del lápiz más las paredes.</p>
+      <label for="space">Separación entre letras (mm)</label>
+      <div class="row"><input type="range" id="space" min="-2.5" max="2" step="0.1" value="0"><input type="number" data-for="space" min="-2.5" max="2" step="0.1" value="0"></div>
+      <label class="check"><input type="checkbox" id="join" checked> Unir letras automáticamente</label>
+      <p class="hint">Cada letra se acerca a la anterior hasta tocarla, así todo sale en una sola pieza. La separación ajusta encima de eso (negativo = más juntas).</p>
+    </div>
+    <div class="card">
+      <h2>Agujero del lápiz</h2>
+      <div class="grid2">
+        <div><label for="shape">Forma</label>
+          <select id="shape"><option value="hex">Hexagonal</option><option value="round">Redondo</option></select></div>
+        <div><label for="wall">Pared (mm)</label><input type="number" id="wall" min="0.8" max="4" step="0.1" value="1.6"></div>
+      </div>
+      <label for="hole" id="holeLbl">Medida entre caras planas (mm)</label>
+      <div class="row"><input type="range" id="hole" min="5" max="12" step="0.1" value="7.3"><input type="number" data-for="hole" min="5" max="12" step="0.1" value="7.3"></div>
+      <p class="hint" id="holeHint"></p>
+      <label class="check"><input type="checkbox" id="sleeve"> Tubo de refuerzo entre letras</label>
+      <p class="hint">Apagado: el túnel lo forman solo las letras, que se mantienen unidas porque se tocan entre sí.</p>
+    </div>
+    <div class="card">
+      <button class="btn" id="dlOne">Descargar STL de este nombre</button>
+      <button class="btn alt" id="dlAll">Descargar todos (.zip)</button>
+      <p class="msg" id="msg" role="status"></p>
+      <details><summary>Consejos de impresión</summary>
+        <ul class="tips">
+          <li>Imprime de pie, tal como viene el archivo: la base plana va contra la cama.</li>
+          <li>El agujero hexagonal tiene una punta arriba, así que se imprime sin soportes.</li>
+          <li>PLA o PETG, capa 0.16–0.2 mm, 3 perímetros, relleno 20%.</li>
+          <li>Imprime uno de prueba y ajusta la medida del agujero de a 0.1–0.2 mm.</li>
+          <li>El .zip trae cada nombre por separado y una placa con todos juntos.</li>
+        </ul>
+      </details>
+    </div>
+  </aside>
+</main>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+<script>
+{
+const $ = id => document.getElementById(id);
+const PALETTE = ['#ff3d8b','#2f6bff','#f9a8d4','#1e3a8a','#ff6fb1','#3b8bff','#a855f7','#22c55e'];
+const FLAT = 0.4;           // mm cut off the bottom so it sits flat on the bed
+const fonts = {}; let font = null, fallback = null, MF = null;
+let names = [], current = 0, dl = null;
+const KEY = 'nombres-lapiz-v3';
+const HOLE_HINT = {
+  hex: 'Mide tu lápiz entre dos caras planas opuestas (casi siempre ~7 mm). 7.3 deja una holgura que entra justo.',
+  round: 'Diámetro del agujero. Para un lápiz hexagonal usa la medida entre esquinas (~8 mm) más 0.2.'
+};
+
+// ---------- restore inputs ----------
+const ids = ['names','font','color','upper','size','extra','space','shape','wall','hole','sleeve','join'];
+try {
+  const s = JSON.parse(localStorage.getItem(KEY) || '{}'), old = JSON.parse(localStorage.getItem('nombres-lapiz-v2') || localStorage.getItem('nombres-lapiz-v1') || '{}');
+  if (!s.names && old.names) s.names = old.names;
+  ids.forEach(k => { if (s[k] === undefined) return; const el = $(k); el.type === 'checkbox' ? el.checked = s[k] : el.value = s[k]; });
+} catch (e) {}
+document.querySelectorAll('[data-for]').forEach(n => n.value = $(n.dataset.for).value);
+function save() { try { const s = {}; ids.forEach(k => { const el = $(k); s[k] = el.type === 'checkbox' ? el.checked : el.value; }); localStorage.setItem(KEY, JSON.stringify(s)); } catch (e) {} }
+function shapeLabels() {
+  const hex = $('shape').value === 'hex';
+  $('holeLbl').textContent = hex ? 'Medida entre caras planas (mm)' : 'Diámetro del agujero (mm)';
+  $('holeHint').textContent = HOLE_HINT[$('shape').value];
+}
+shapeLabels();
+
+// ---------- three.js scene ----------
+const stage = $('stage');
+const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+stage.prepend(renderer.domElement);
+const scene = new THREE.Scene();
+const camera = new THREE.PerspectiveCamera(35, 1, 1, 2000);
+camera.position.set(28, -70, 42); camera.up.set(0, 0, 1);
+const controls = new THREE.OrbitControls(camera, renderer.domElement);
+controls.enableDamping = true; controls.autoRotate = !matchMedia('(prefers-reduced-motion: reduce)').matches; controls.autoRotateSpeed = 1.2;
+controls.addEventListener('start', () => controls.autoRotate = false);
+scene.add(new THREE.HemisphereLight(0xffffff, 0x886644, 0.75));
+const sun = new THREE.DirectionalLight(0xffffff, 0.75); sun.position.set(30, -50, 80); scene.add(sun);
+const rim = new THREE.DirectionalLight(0xffffff, 0.3); rim.position.set(-40, 60, 20); scene.add(rim);
+const model = new THREE.Group(); scene.add(model);
+const pencil = new THREE.Group(); scene.add(pencil);
+function resize() { const w = stage.clientWidth, h = stage.clientHeight; renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix(); }
+const ro = new ResizeObserver(resize); ro.observe(stage);
+(function loop() { controls.update(); renderer.render(scene, camera); requestAnimationFrame(loop); })();
+
+// ---------- params ----------
+function P() {
+  const n = id => parseFloat($(id).value) || 0;
+  const hex = $('shape').value === 'hex', m = Math.max(n('hole'), 3), wall = Math.max(n('wall'), 0.6);
+  const rc = hex ? m / 2 / Math.cos(Math.PI / 6) : m / 2;     // hole circumradius
+  const rout = rc + wall;                                      // sleeve radius
+  const H = Math.max(n('size'), 2 * rout + 2);
+  return { hex, m, wall, rc, rout, H, T: 2 * rout + 0.4 + Math.max(n('extra'), 0), space: n('space'), font: $('font').value, sleeve: $('sleeve').checked, join: $('join').checked };
+}
+
+// ---------- geometry (Manifold CSG) ----------
+const capCache = new WeakMap();
+function capRatio(f) {
+  if (capCache.has(f)) return capCache.get(f);
+  const b = new THREE.ShapeGeometry(f.generateShapes('H', 100)); b.computeBoundingBox();
+  const r = (b.boundingBox.max.y - b.boundingBox.min.y) / 100 || 0.72; capCache.set(f, r); return r;
+}
+function glyphSection(ch, f, fs) {
+  const { CrossSection } = MF, charParts = [];
+  for (const sh of f.generateShapes(ch, fs)) {
+    const { shape, holes } = sh.extractPoints(8);
+    const pts = a => { const r = a.map(v => [v.x, v.y]); const l = r.length - 1; if (l > 0 && r[0][0] === r[l][0] && r[0][1] === r[l][1]) r.pop(); return r; };
+    const o = pts(shape); if (THREE.ShapeUtils.isClockWise(shape)) o.reverse();
+    const hs = holes.map(h => { const r = pts(h); if (!THREE.ShapeUtils.isClockWise(h)) r.reverse(); return r; });
+    if (o.length > 2) charParts.push(new CrossSection([o, ...hs], 'Positive'));
+  }
+  if (!charParts.length) return null;
+  const c = CrossSection.union(charParts); charParts.forEach(q => q.delete());
+  return bridge(c);
+}
+// Overlap area between the previous letter and this one placed at x.
+function overlap(prev, g, x) { const m = g.translate([x, 0]), i = m.intersect(prev), a = i.area(); m.delete(); i.delete(); return a; }
+function textSection(text, p) {
+  const { CrossSection } = MF, fs = p.H / capRatio(font), parts = [], target = 0.3 * p.H;
+  let x = 0, prev = null, prevX = 0;
+  for (const ch of text) {
+    let f = font; if (!f.data.glyphs[ch] && fallback && fallback.data.glyphs[ch]) f = fallback;
+    const g = f.data.glyphs[ch] || f.data.glyphs['?'];
+    const adv = g ? g.ha * fs / f.data.resolution : fs * 0.4;
+    const gs = ch.trim() ? glyphSection(ch, f, fs) : null;
+    if (!gs) { x += adv; prev = null; continue; }
+    let px = x;
+    if (prev && p.join && overlap(prev, gs, px) < target) {
+      // slide left until the letters touch firmly
+      let lo = prevX, hi = px;
+      if (overlap(prev, gs, lo) >= target) { for (let k = 0; k < 14; k++) { const mid = (lo + hi) / 2; overlap(prev, gs, mid) >= target ? lo = mid : hi = mid; } px = lo; }
+    }
+    px += p.space;
+    const placed = gs.translate([px, 0]); gs.delete();
+    parts.push(placed); prev = placed; prevX = px;
+    x = px + adv;
+  }
+  if (!parts.length) return { cs: new CrossSection([]), width: 0 };
+  const u = CrossSection.union(parts); parts.forEach(q => q.delete());
+  const bb = u.bounds(), cs = u.translate([-bb.min[0], 0]); u.delete();
+  return { cs, width: bb.max[0] - bb.min[0] };
+}
+// Accents and dots float above their letter: join them with a small post so they print attached.
+function bridge(c) {
+  const { CrossSection } = MF, pcs = c.decompose();
+  if (pcs.length < 2) { pcs.forEach(q => q.delete()); return c; }
+  pcs.sort((a, b) => b.area() - a.area());
+  const main = pcs[0], mb = main.bounds(), posts = [];
+  for (const q of pcs.slice(1)) {
+    const b = q.bounds(); if (b.min[1] < (mb.min[1] + mb.max[1]) / 2) continue;
+    const w = Math.max(0.9, Math.min(1.4, (b.max[0] - b.min[0]) * 0.5)), cx = (b.min[0] + b.max[0]) / 2, y1 = b.min[1] + 0.6;
+    let best = null;
+    for (const drop of [1.5, 4, (mb.max[1] - mb.min[1]) / 2]) {
+      const y0 = mb.max[1] - drop;
+      for (let i = 0; i <= 12 && !best; i++) {
+        const off = (i % 2 ? 1 : -1) * Math.ceil(i / 2) * (b.max[0] - b.min[0] - w) / 12, x = cx + off - w / 2;
+        const post = CrossSection.square([w, y1 - y0]).translate([x, y0]), hit = post.intersect(main);
+        const ok = hit.area() > w * 0.6; hit.delete();
+        if (ok) best = post; else post.delete();
+      }
+      if (best) break;
+    }
+    if (best) posts.push(best);
+  }
+  pcs.forEach(q => q.delete());
+  if (!posts.length) return c;
+  const out = CrossSection.union([c, ...posts]); posts.forEach(q => q.delete()); c.delete(); return out;
+}
+const cache = new Map();
+function buildName(text, p) {
+  const key = text + '|' + JSON.stringify(p);
+  if (cache.has(key)) return cache.get(key);
+  const { Manifold } = MF, trash = [];
+  const keep = m => (trash.push(m), m);
+  const { cs, width } = textSection(text, p); trash.push(cs);
+  const zc = p.rout;                     // hole centre: sleeve touches the baseline
+  const letters = keep(keep(keep(cs.extrude(p.T)).translate([-width / 2, 0, -p.T / 2])).rotate([90, 0, 0]));
+  const len = Math.max(width - 0.8, 4);
+  const sleeve = keep(keep(keep(Manifold.cylinder(len, p.rout, p.rout, 72, true)).rotate([0, 90, 0])).translate([0, 0, zc]));
+  const hole = keep(keep(keep(Manifold.cylinder(len + 60, p.rc, p.rc, p.hex ? 6 : 72, true)).rotate([0, 90, 0])).translate([0, 0, zc]));
+  const bed = keep(keep(Manifold.cube([2000, 2000, 2000], true)).translate([0, 0, 1000 + FLAT]));
+  const body = p.sleeve ? keep(letters.add(sleeve)) : letters;
+  const solid = keep(keep(keep(body.subtract(hole)).intersect(bed)).translate([0, 0, -FLAT]));
+  const mesh = solid.getMesh(), np = mesh.numProp, vp = mesh.vertProperties, tv = mesh.triVerts;
+  const pos = new Float32Array(tv.length * 3), mn = [1e9, 1e9, 1e9], mx = [-1e9, -1e9, -1e9];
+  for (let i = 0; i < tv.length; i++) for (let a = 0; a < 3; a++) {
+    const v = vp[tv[i] * np + a]; pos[i * 3 + a] = v; if (v < mn[a]) mn[a] = v; if (v > mx[a]) mx[a] = v;
+  }
+  const parts = solid.decompose ? (() => { const d = solid.decompose(); const n = d.length; d.forEach(q => q.delete()); return n; })() : 1;
+  trash.forEach(m => { try { m.delete(); } catch (e) {} });
+  const out = { pos, mn, mx, zc: zc - FLAT, len, parts };
+  if (cache.size > 80) cache.clear();
+  cache.set(key, out); return out;
+}
+
+function buildPencil(p, d, len) {
+  pencil.clear();
+  const L = Math.max(len + 70, 110);
+  const r = p.hex ? p.rc * 0.97 : Math.min(p.rc * 0.97, 4.6 / Math.cos(Math.PI / 6));
+  const red = new THREE.MeshStandardMaterial({ color: 0xd7262b, roughness: 0.5 });
+  const body = new THREE.Mesh(new THREE.CylinderGeometry(r, r, L, 6), red);
+  body.rotation.z = Math.PI / 2; pencil.add(body);
+  const ferrule = new THREE.Mesh(new THREE.CylinderGeometry(r * 1.02, r * 1.02, 9, 24), new THREE.MeshStandardMaterial({ color: 0xc9ccd4, metalness: 0.7, roughness: 0.3 }));
+  ferrule.rotation.z = Math.PI / 2; ferrule.position.x = L / 2 + 4.5; pencil.add(ferrule);
+  const eraser = new THREE.Mesh(new THREE.CylinderGeometry(r, r, 8, 24), new THREE.MeshStandardMaterial({ color: 0xe8577a, roughness: 0.8 }));
+  eraser.rotation.z = Math.PI / 2; eraser.position.x = L / 2 + 13; pencil.add(eraser);
+  const tip = new THREE.Mesh(new THREE.ConeGeometry(r, 16, 6), new THREE.MeshStandardMaterial({ color: 0xf3c99a, roughness: 0.8 }));
+  tip.rotation.z = Math.PI / 2; tip.position.x = -L / 2 - 8; pencil.add(tip);
+  pencil.position.set(-12, 0, d.zc);
+}
+
+function colorFor(i) { const c = $('color').value; return c === 'auto' ? PALETTE[i % PALETTE.length] : c; }
+function readNames() {
+  const up = $('upper').checked;
+  return $('names').value.split('\n').map(s => s.trim()).filter(Boolean).map(s => up ? s.toLocaleUpperCase('es') : s).slice(0, 60);
+}
+function esc(s) { return s.replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])); }
+function renderChips() {
+  $('chips').innerHTML = names.map((n, i) => `<button class="chip" data-i="${i}" aria-pressed="${i === current}">${esc(n)}</button>`).join('');
+}
+$('chips').addEventListener('click', e => { const b = e.target.closest('.chip'); if (!b) return; current = +b.dataset.i; renderChips(); refresh(false); });
+
+let firstFit = true;
+function refresh(full = true) {
+  if (!font || !MF) return;
+  if (full) { names = readNames(); if (current >= names.length) current = 0; renderChips(); }
+  model.clear(); save();
+  const p = P(), text = names[current];
+  if (!text) { $('dims').textContent = 'Escribe un nombre'; pencil.clear(); return; }
+  let d;
+  try { d = buildName(text, p); } catch (e) { $('dims').textContent = 'No se pudo generar'; console.error(e); return; }
+  const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.BufferAttribute(d.pos, 3)); geo.computeVertexNormals();
+  model.add(new THREE.Mesh(geo, new THREE.MeshStandardMaterial({ color: colorFor(current), roughness: 0.55, metalness: 0.02 })));
+  buildPencil(p, d, d.len);
+  const sz = a => (d.mx[a] - d.mn[a]).toFixed(1);
+  $('dims').textContent = `${sz(0)} × ${sz(1)} × ${sz(2)} mm`;
+  const all = names.join(''), warn = [];
+  if (+$('size').value < p.H - 0.01) warn.push(`Con este agujero la letra debe medir al menos ${p.H.toFixed(1)} mm; se ajustó sola.`);
+  if (/[gjpqy,;]/.test(all)) warn.push('Las letras con “cola” (g, j, p, q, y) quedan cortadas abajo; mejor usa mayúsculas.');
+  if (d.parts > 1) warn.push('Hay letras que no se tocan y saldrían sueltas (o hay un espacio en el nombre): baja la separación, activa «Unir letras» o el tubo de refuerzo.');
+  $('warn').textContent = warn.join(' '); $('warn').className = warn.length ? 'hint warn' : 'hint';
+  if (firstFit) { controls.target.set(0, 0, sz(2) / 2); const k = Math.max(d.mx[0] - d.mn[0], 40) * 1.7; camera.position.set(k * 0.35, -k, k * 0.5); firstFit = false; }
+}
+
+// ---------- STL export ----------
+function stl(list) { // list of {pos, dy}
+  const n = list.reduce((s, it) => s + it.pos.length / 9, 0), buf = new ArrayBuffer(84 + n * 50), dv = new DataView(buf);
+  const head = 'Nombres 3D para lapiz'; for (let i = 0; i < head.length; i++) dv.setUint8(i, head.charCodeAt(i));
+  dv.setUint32(80, n, true);
+  let o = 84;
+  for (const { pos, dy } of list) for (let k = 0; k < pos.length; k += 9, o += 50) {
+    const ax = pos[k], ay = pos[k + 1], az = pos[k + 2], bx = pos[k + 3] - ax, by = pos[k + 4] - ay, bz = pos[k + 5] - az, cx = pos[k + 6] - ax, cy = pos[k + 7] - ay, cz = pos[k + 8] - az;
+    let nx = by * cz - bz * cy, ny = bz * cx - bx * cz, nz = bx * cy - by * cx; const l = Math.hypot(nx, ny, nz) || 1;
+    dv.setFloat32(o, nx / l, true); dv.setFloat32(o + 4, ny / l, true); dv.setFloat32(o + 8, nz / l, true);
+    for (let v = 0; v < 9; v++) dv.setFloat32(o + 12 + v * 4, pos[k + v] + (v % 3 === 1 ? dy : 0), true);
+    dv.setUint16(o + 48, 0, true);
+  }
+  return buf;
+}
+const fileName = s => (s.normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^A-Za-z0-9]+/g, '_').replace(/^_|_$/g, '') || 'nombre');
+
+function zipFor(list) {
+  const p = P(), zip = new JSZip(), plate = []; let y = 0;
+  list.forEach((n, i) => {
+    const d = buildName(n, p);
+    zip.file(`${String(i + 1).padStart(2, '0')}_${fileName(n)}.stl`, stl([{ pos: d.pos, dy: 0 }]));
+    plate.push({ pos: d.pos, dy: y }); y += (d.mx[1] - d.mn[1]) + 4;
+  });
+  if (list.length > 1) zip.file('todos_en_una_placa.stl', stl(plate));
+  zip.file('LEEME.txt', `Nombres 3D para lapiz\nAgujero ${p.hex ? 'hexagonal, entre caras planas' : 'redondo, diametro'}: ${p.m} mm   Pared: ${p.wall} mm\nAlto de letra: ${p.H.toFixed(1)} mm   Grosor: ${p.T.toFixed(1)} mm\nImprimir de pie, con la base plana en la cama.\n`);
+  return zip.generateAsync({ type: 'blob', compression: 'DEFLATE' });
+}
+async function offer(filename, blob) {
+  const msg = $('msg'); msg.className = 'msg';
+  if (dl) {
+    try { await dl.save({ filename, data: blob }); msg.textContent = 'Listo: ' + filename; }
+    catch (e) { msg.textContent = e && e.code === 'declined' ? 'Descarga cancelada.' : 'No se pudo descargar aquí (' + (e && e.code || 'error') + ').'; msg.className = 'msg warn'; }
+  } else {
+    const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = filename; document.body.append(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(a.href), 4000); msg.textContent = 'Descargando ' + filename;
+  }
+}
+$('dlOne').addEventListener('click', async () => {
+  if (!MF || !font || !names[current]) return;
+  const n = names[current];
+  if (dl) await offer(`${fileName(n)}_lapiz.zip`, await zipFor([n]));
+  else { const d = buildName(n, P()); await offer(`${fileName(n)}_lapiz.stl`, new Blob([stl([{ pos: d.pos, dy: 0 }])], { type: 'model/stl' })); }
+});
+$('dlAll').addEventListener('click', async () => {
+  if (!MF || !font || !names.length) return;
+  $('msg').textContent = `Generando ${names.length} archivos…`;
+  await new Promise(r => setTimeout(r, 30));
+  await offer(`nombres_lapiz_${names.length}.zip`, await zipFor(names));
+});
+
+// ---------- loading ----------
+async function getFont(name) {
+  if (fonts[name]) return fonts[name];
+  const r = await fetch(`fonts/${name}.typeface.json`); if (!r.ok) throw new Error('font');
+  return fonts[name] = new THREE.FontLoader().parse(await r.json());
+}
+async function setFont() {
+  $('load').hidden = false; $('load').textContent = 'Cargando fuente…';
+  try { fallback = await getFont('droid_sans_bold'); font = await getFont($('font').value); cache.clear(); }
+  catch (e) { $('load').textContent = 'No se pudo cargar la fuente.'; return; }
+  if (MF) { $('load').hidden = true; refresh(); } else $('load').textContent = 'Cargando motor 3D…';
+}
+import('./lib/manifold.js').then(m => m.default()).then(w => {
+  w.setup(); MF = w;
+  if (font) { $('load').hidden = true; refresh(); }
+}).catch(e => { console.error(e); $('load').hidden = false; $('load').textContent = 'No se pudo cargar el motor 3D.'; });
+
+// ---------- inputs ----------
+let t; const later = () => { clearTimeout(t); t = setTimeout(refresh, 120); };
+document.querySelectorAll('input[type=range]').forEach(r => r.addEventListener('input', () => { document.querySelector(`[data-for=${r.id}]`).value = r.value; later(); }));
+document.querySelectorAll('[data-for]').forEach(n => n.addEventListener('input', () => { if (n.value !== '') { $(n.dataset.for).value = n.value; later(); } }));
+['names', 'wall'].forEach(k => $(k).addEventListener('input', later));
+['upper', 'color', 'sleeve', 'join'].forEach(k => $(k).addEventListener('change', () => refresh()));
+$('shape').addEventListener('change', () => {
+  const v = $('shape').value === 'hex' ? 7.3 : 8.2; $('hole').value = v; document.querySelector('[data-for=hole]').value = v;
+  shapeLabels(); refresh();
+});
+$('font').addEventListener('change', setFont);
+
+setFont();
+if (window.claude && claude.use) claude.use('downloads').then(d => { dl = d; }).catch(() => {});
+}
+</script>
+</body>
+</html>

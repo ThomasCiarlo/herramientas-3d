@@ -1,0 +1,368 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Litofanías 3D</title>
+<meta name="claude:search" content="Generador de litofanías para impresora 3D. Subes una foto, eliges forma plana o curva, ancho, grosores y marco, ves cómo se verá a contraluz y en 3D, y descargas el STL listo para imprimir. También conocido como lithophane maker o foto en relieve.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Outfit:wght@600;800&family=Nunito:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE: cálido y artesanal, pero una herramienta de taller precisa.
+   IDEA: una placa de porcelana fina puesta frente a una lámpara.
+   PICTURE: la foto convertida en relieve, brillando a contraluz, con su versión 3D al lado.
+   COLOUR and TYPE: blanco porcelana, tinta grafito, luz ámbar solo donde hay luz; Outfit + Nunito.
+   LAYOUT: título breve, visor grande con pestañas Luz / 3D, controles en una columna; se apilan en móvil. */
+:root{color-scheme:light dark;--bg:light-dark(#f7f6f3,#141414);--panel:light-dark(#ffffff,#1e1e1f);--ink:light-dark(#1b1a17,#f1efe9);--soft:light-dark(#5f5c55,#a8a59d);--line:light-dark(#e4e1da,#323232);--glow:#ffb547;--view:light-dark(#22201c,#0c0c0c);--acc:light-dark(#b45309,#ffb547)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Nunito,system-ui,sans-serif;overflow-x:clip}
+h1,h2{font-family:Outfit,Nunito,sans-serif;line-height:1.05;margin:0;text-wrap:balance}
+h1{font-size:clamp(32px,5vw,48px);font-weight:800}
+h2{font-size:19px;font-weight:600;margin-bottom:6px}
+.top{padding:clamp(20px,3vw,36px) max(4vw,16px) 12px;max-width:1320px;margin:auto;display:flex;flex-wrap:wrap;gap:8px 24px;align-items:flex-end;justify-content:space-between}
+.top p{margin:0;color:var(--soft);max-width:62ch}
+main{max-width:1320px;margin:auto;padding:8px max(4vw,16px) 40px;display:grid;grid-template-columns:minmax(0,1.6fr) minmax(300px,1fr);gap:20px;align-items:start}
+.stage{position:sticky;top:12px;background:var(--view);border-radius:22px;overflow:hidden;height:min(70vh,640px);min-height:420px}
+.stage.drag{outline:4px dashed var(--glow);outline-offset:-10px}
+.view{position:absolute;inset:0;display:none}
+.view.on{display:block}
+#light{display:none;place-items:center;padding:56px 24px 64px;background:radial-gradient(ellipse at 50% 55%,#3a2a14 0%,#14100a 70%)}
+#light.on{display:grid}
+#lc{max-width:100%;max-height:100%;border-radius:4px;box-shadow:0 0 80px #ffb54755;image-rendering:auto}
+#three canvas{width:100%!important;height:100%!important;touch-action:none}
+.tabs{position:absolute;top:12px;left:12px;display:flex;gap:4px;background:#0006;border-radius:999px;padding:4px;z-index:2}
+.tabs button{border:0;border-radius:999px;padding:6px 14px;min-height:36px;font:700 14px Nunito,sans-serif;background:transparent;color:#f1efe9;cursor:pointer}
+.tabs button[aria-selected=true]{background:var(--glow);color:#1b1a17}
+.tag{position:absolute;right:12px;bottom:12px;background:#000a;color:#f1efe9;border-radius:999px;padding:6px 12px;font-size:13px;font-weight:700;white-space:nowrap;z-index:2}
+.note{position:absolute;left:12px;bottom:12px;color:#d8d3c8;font-size:13px;z-index:2;max-width:55%}
+aside{display:grid;gap:14px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:18px;padding:16px}
+label{display:block;font-weight:700;font-size:14px;margin:12px 0 4px}
+.card>label:first-of-type,.card h2+label{margin-top:4px}
+.hint{color:var(--soft);font-size:13px;margin:4px 0 0}
+select,input[type=number]{width:100%;font:16px Nunito,sans-serif;color:var(--ink);background:var(--bg);border:2px solid var(--line);border-radius:12px;padding:8px 10px;min-height:44px}
+:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+.row{display:grid;grid-template-columns:minmax(0,1fr) 84px;gap:10px;align-items:center}
+input[type=range]{width:100%;accent-color:var(--acc);height:32px}
+.grid2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 12px}
+.check{display:flex;gap:8px;align-items:center;font-weight:600;font-size:15px;margin:10px 0 0;min-height:32px}
+.check input{width:20px;height:20px;accent-color:var(--acc)}
+.drop{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;border:2px dashed var(--line);border-radius:14px;padding:18px;text-align:center;cursor:pointer;min-height:96px;font-weight:700}
+.drop:hover{border-color:var(--acc)}
+.drop small{font-weight:400;color:var(--soft)}
+.drop input{position:absolute;width:1px;height:1px;opacity:0}
+.btn{display:block;width:100%;border:0;border-radius:14px;padding:14px 16px;min-height:52px;font:800 18px Outfit,Nunito,sans-serif;cursor:pointer;background:var(--glow);color:#1b1a17;box-shadow:0 4px 0 #c27c12}
+.btn:active{transform:translateY(2px);box-shadow:0 2px 0 #c27c12}
+.btn:disabled{opacity:.5;cursor:wait}
+.msg{font-size:14px;margin:10px 0 0;min-height:1.5em}
+.warn{color:#c2410c;font-weight:700}
+summary{cursor:pointer;font-weight:700;min-height:32px}
+.tips{margin:0;padding-left:18px;color:var(--soft);font-size:14px}
+dl.stats{display:grid;grid-template-columns:auto 1fr;gap:2px 12px;margin:12px 0 0;font-size:14px}
+dl.stats dt{color:var(--soft)}dl.stats dd{margin:0;text-align:right;font-weight:700;white-space:nowrap}
+@media(max-width:860px){main{grid-template-columns:minmax(0,1fr)}.stage{position:relative;top:0;height:60vh;min-height:360px}}
+@media (prefers-reduced-motion:reduce){.btn:active{transform:none}}
+.home{display:inline-flex;align-items:center;min-height:36px;font-weight:700;font-size:14px;color:var(--soft);text-decoration:none;margin-bottom:6px;width:100%}.home:hover{color:var(--ink)}
+</style>
+</head>
+<body>
+<header class="top">
+  <a class="home" href="../">← Todas las herramientas</a>
+  <h1>Litofanías 3D</h1>
+  <p>Sube una foto y conviértela en una placa que muestra la imagen a contraluz. Ajusta el tamaño y el grosor y descarga el STL.</p>
+</header>
+<main>
+  <section class="stage" id="stage" aria-label="Vista previa">
+    <div class="tabs" role="tablist">
+      <button role="tab" aria-selected="true" data-v="light">Con luz</button>
+      <button role="tab" aria-selected="false" data-v="three">3D</button>
+    </div>
+    <div class="view on" id="light"><canvas id="lc"></canvas></div>
+    <div class="view" id="three"></div>
+    <span class="note" id="note">Imagen de ejemplo. Arrastra tu foto aquí.</span>
+    <span class="tag" id="dims">—</span>
+  </section>
+  <aside>
+    <div class="card">
+      <h2>Imagen</h2>
+      <label class="drop" for="file">Elegir foto<small>JPG, PNG o WebP. También puedes arrastrarla al visor.</small><input type="file" id="file" accept="image/*"></label>
+      <label for="bright">Brillo</label>
+      <div class="row"><input type="range" id="bright" min="-0.4" max="0.4" step="0.01" value="0"><input type="number" data-for="bright" min="-0.4" max="0.4" step="0.01" value="0"></div>
+      <label for="contrast">Contraste</label>
+      <div class="row"><input type="range" id="contrast" min="0.5" max="2" step="0.05" value="1.1"><input type="number" data-for="contrast" min="0.5" max="2" step="0.05" value="1.1"></div>
+      <label class="check"><input type="checkbox" id="invert"> Invertir (zonas claras más gruesas)</label>
+      <label class="check"><input type="checkbox" id="mirror"> Espejar horizontalmente</label>
+    </div>
+    <div class="card">
+      <h2>Forma y tamaño</h2>
+      <div class="grid2">
+        <div><label for="shape">Forma</label>
+          <select id="shape"><option value="flat">Plana</option><option value="curve">Curva</option></select></div>
+        <div><label for="arc">Curvatura (°)</label><input type="number" id="arc" min="20" max="300" step="5" value="120"></div>
+      </div>
+      <label for="width">Ancho de la imagen (mm)</label>
+      <div class="row"><input type="range" id="width" min="40" max="200" step="1" value="100"><input type="number" data-for="width" min="40" max="200" step="1" value="100"></div>
+      <div class="grid2">
+        <div><label for="tmin">Grosor mínimo (mm)</label><input type="number" id="tmin" min="0.3" max="3" step="0.1" value="0.8"></div>
+        <div><label for="tmax">Grosor máximo (mm)</label><input type="number" id="tmax" min="1" max="8" step="0.1" value="3"></div>
+        <div><label for="border">Marco (mm)</label><input type="number" id="border" min="0" max="15" step="0.5" value="3"></div>
+        <div><label for="res">Detalle</label>
+          <select id="res"><option value="0.2">Fino (0.2 mm)</option><option value="0.3" selected>Normal (0.3 mm)</option><option value="0.45">Rápido (0.45 mm)</option></select></div>
+      </div>
+      <p class="hint">El marco usa el grosor máximo y le da rigidez. Lo típico: 0.8 a 3 mm.</p>
+    </div>
+    <div class="card">
+      <button class="btn" id="dl">Descargar STL</button>
+      <p class="msg" id="msg" role="status"></p>
+      <dl class="stats" id="stats"></dl>
+      <details><summary>Consejos de impresión</summary>
+        <ul class="tips">
+          <li>Usa PLA blanco, relleno 100% y capa de 0.12–0.16 mm.</li>
+          <li>La plana viene acostada. Para que se vea mejor, imprímela de pie (gírala 90° en el programa de impresión) con un borde de adherencia (brim).</li>
+          <li>La curva ya viene de pie y se sostiene sola.</li>
+          <li>Velocidad baja en los perímetros externos: ahí está el detalle.</li>
+          <li>Mírala con una luz detrás: así aparece la foto.</li>
+        </ul>
+      </details>
+    </div>
+  </aside>
+</main>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+<script>
+{
+const $ = id => document.getElementById(id);
+const KEY = 'litofania-v1', MAX_VERTS = 700000;
+let img = null, imgName = 'litofania', model = null, dl = null;
+
+// ---------- remembered settings ----------
+const ids = ['bright','contrast','invert','mirror','shape','arc','width','tmin','tmax','border','res'];
+try { const s = JSON.parse(localStorage.getItem(KEY) || '{}');
+  ids.forEach(k => { if (s[k] === undefined) return; const el = $(k); el.type === 'checkbox' ? el.checked = s[k] : el.value = s[k]; });
+} catch (e) {}
+document.querySelectorAll('[data-for]').forEach(n => n.value = $(n.dataset.for).value);
+function save() { try { const s = {}; ids.forEach(k => { const el = $(k); s[k] = el.type === 'checkbox' ? el.checked : el.value; }); localStorage.setItem(KEY, JSON.stringify(s)); } catch (e) {} }
+
+// ---------- sample image (drawn, so the tool opens mid-use) ----------
+function sampleImage() {
+  const c = document.createElement('canvas'); c.width = 600; c.height = 420; const g = c.getContext('2d');
+  const sky = g.createLinearGradient(0, 0, 0, 420); sky.addColorStop(0, '#f4f4f4'); sky.addColorStop(1, '#9a9a9a'); g.fillStyle = sky; g.fillRect(0, 0, 600, 420);
+  g.fillStyle = '#ffffff'; g.beginPath(); g.arc(430, 130, 60, 0, 7); g.fill();
+  const hills = [[260, '#6f6f6f', 0.012, 40], [300, '#454545', 0.02, 30], [350, '#1f1f1f', 0.03, 22]];
+  for (const [y, col, f, a] of hills) { g.fillStyle = col; g.beginPath(); g.moveTo(0, 420); for (let x = 0; x <= 600; x += 6) g.lineTo(x, y - Math.sin(x * f + y) * a - Math.sin(x * f * 2.7) * a * 0.4); g.lineTo(600, 420); g.fill(); }
+  g.fillStyle = '#0d0d0d'; for (let i = 0; i < 7; i++) { const x = 40 + i * 26, h = 50 + (i % 3) * 18; g.beginPath(); g.moveTo(x, 360 - h); g.lineTo(x - 13, 372); g.lineTo(x + 13, 372); g.fill(); }
+  return c;
+}
+
+// ---------- params ----------
+function P() {
+  const n = id => parseFloat($(id).value);
+  const tmin = Math.max(0.2, n('tmin') || 0.8), tmax = Math.max(tmin + 0.2, n('tmax') || 3);
+  return { bright: n('bright') || 0, contrast: n('contrast') || 1, invert: $('invert').checked, mirror: $('mirror').checked,
+    curve: $('shape').value === 'curve', arc: Math.min(Math.max(n('arc') || 120, 10), 330), width: Math.max(n('width') || 100, 10),
+    tmin, tmax, border: Math.max(0, n('border') || 0), step: parseFloat($('res').value) };
+}
+
+// ---------- heightmap ----------
+function heights(p) {
+  const aspect = img.height / img.width;
+  let step = p.step, nx, ny, bc, NX, NY;
+  for (;;) {
+    nx = Math.round(p.width / step) + 1; ny = Math.round(p.width * aspect / step) + 1; bc = Math.round(p.border / step);
+    NX = nx + 2 * bc; NY = ny + 2 * bc;
+    if (NX * NY <= MAX_VERTS) break; step *= 1.1;
+  }
+  const c = document.createElement('canvas'); c.width = nx; c.height = ny;
+  const g = c.getContext('2d', { willReadFrequently: true }); g.imageSmoothingQuality = 'high';
+  g.fillStyle = '#fff'; g.fillRect(0, 0, nx, ny);
+  if (p.mirror) { g.translate(nx, 0); g.scale(-1, 1); }
+  g.drawImage(img, 0, 0, nx, ny);
+  const px = g.getImageData(0, 0, nx, ny).data, T = new Float32Array(NX * NY).fill(p.tmax);
+  for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) {
+    const k = ((ny - 1 - j) * nx + i) * 4;
+    let b = (0.299 * px[k] + 0.587 * px[k + 1] + 0.114 * px[k + 2]) / 255;
+    b = Math.min(1, Math.max(0, (b - 0.5) * p.contrast + 0.5 + p.bright));
+    if (p.invert) b = 1 - b;
+    T[(j + bc) * NX + i + bc] = p.tmin + (1 - b) * (p.tmax - p.tmin);
+  }
+  return { T, NX, NY, step, bc };
+}
+
+// ---------- mesh ----------
+function buildMesh(p, h) {
+  const { T, NX, NY, step } = h, W = (NX - 1) * step, H = (NY - 1) * step, N = NX * NY;
+  const R = p.curve ? W / (p.arc * Math.PI / 180) : 0;
+  const map = (u, v, d, out, o) => {
+    if (!p.curve) { out[o] = u; out[o + 1] = v; out[o + 2] = d; return; }
+    const th = u / R, r = R + d;
+    out[o] = r * Math.sin(th); out[o + 1] = -(r * Math.cos(th) - R); out[o + 2] = v;
+  };
+  const loop = [];
+  for (let i = 0; i < NX - 1; i++) loop.push(i);
+  for (let j = 0; j < NY - 1; j++) loop.push(j * NX + NX - 1);
+  for (let i = NX - 1; i > 0; i--) loop.push((NY - 1) * NX + i);
+  for (let j = NY - 1; j > 0; j--) loop.push(j * NX);
+  const L = loop.length, backN = p.curve ? N : L + 1;
+  const pos = new Float32Array((N + backN) * 3);
+  for (let j = 0; j < NY; j++) for (let i = 0; i < NX; i++) map(i * step - W / 2, j * step, T[j * NX + i], pos, (j * NX + i) * 3);
+  if (p.curve) { for (let j = 0; j < NY; j++) for (let i = 0; i < NX; i++) map(i * step - W / 2, j * step, 0, pos, (N + j * NX + i) * 3); }
+  else { loop.forEach((k, n) => { const i = k % NX, j = (k / NX) | 0; map(i * step - W / 2, j * step, 0, pos, (N + n) * 3); }); map(0, H / 2, 0, pos, (N + L) * 3); }
+  const triCount = 2 * (NX - 1) * (NY - 1) + (p.curve ? 2 * (NX - 1) * (NY - 1) : L) + 2 * L;
+  const idx = new Uint32Array(triCount * 3); let t = 0;
+  const tri = (a, b, c) => { idx[t++] = a; idx[t++] = b; idx[t++] = c; };
+  for (let j = 0; j < NY - 1; j++) for (let i = 0; i < NX - 1; i++) {
+    const a = j * NX + i, b = a + 1, c = a + NX + 1, d = a + NX;
+    tri(a, b, c); tri(a, c, d);
+    if (p.curve) tri(N + a, N + c, N + b), tri(N + a, N + d, N + c);
+  }
+  if (!p.curve) for (let n = 0; n < L; n++) tri(N + L, N + (n + 1) % L, N + n);
+  for (let n = 0; n < L; n++) {
+    const a = loop[n], b = loop[(n + 1) % L];
+    const ba = p.curve ? N + a : N + n, bb = p.curve ? N + b : N + (n + 1) % L;
+    tri(a, ba, bb); tri(a, bb, b);
+  }
+  // make every face point outward (curved mapping can mirror the winding)
+  let vol = 0;
+  for (let k = 0; k < idx.length; k += 3) {
+    const a = idx[k] * 3, b = idx[k + 1] * 3, c = idx[k + 2] * 3;
+    vol += pos[a] * (pos[b + 1] * pos[c + 2] - pos[b + 2] * pos[c + 1]) - pos[a + 1] * (pos[b] * pos[c + 2] - pos[b + 2] * pos[c]) + pos[a + 2] * (pos[b] * pos[c + 1] - pos[b + 1] * pos[c]);
+  }
+  if (vol < 0) for (let k = 0; k < idx.length; k += 3) { const s = idx[k + 1]; idx[k + 1] = idx[k + 2]; idx[k + 2] = s; }
+  // rest on the bed
+  const mn = [1e9, 1e9, 1e9], mx = [-1e9, -1e9, -1e9];
+  for (let k = 0; k < pos.length; k++) { const a = k % 3; if (pos[k] < mn[a]) mn[a] = pos[k]; if (pos[k] > mx[a]) mx[a] = pos[k]; }
+  for (let k = 0; k < pos.length; k += 3) { pos[k] -= (mn[0] + mx[0]) / 2; pos[k + 1] -= (mn[1] + mx[1]) / 2; pos[k + 2] -= mn[2]; }
+  return { pos, idx, size: [mx[0] - mn[0], mx[1] - mn[1], mx[2] - mn[2]], tris: idx.length / 3 };
+}
+
+// ---------- backlit preview ----------
+function drawLight(p, h) {
+  const { T, NX, NY } = h, c = $('lc'); c.width = NX; c.height = NY;
+  const g = c.getContext('2d'), im = g.createImageData(NX, NY), d = im.data;
+  for (let j = 0; j < NY; j++) for (let i = 0; i < NX; i++) {
+    const tr = Math.exp(-1.35 * (T[j * NX + i] - p.tmin)), o = ((NY - 1 - j) * NX + i) * 4;
+    d[o] = 255 * Math.min(1, tr * 1.05 + 0.03); d[o + 1] = 205 * tr + 12; d[o + 2] = 140 * tr * tr + 8; d[o + 3] = 255;
+  }
+  g.putImageData(im, 0, 0);
+  const box = $('light').getBoundingClientRect(), k = Math.min((box.width - 48) / NX, (box.height - 120) / NY);
+  c.style.width = Math.max(40, NX * k) + 'px'; c.style.height = Math.max(40, NY * k) + 'px';
+}
+
+// ---------- three.js ----------
+const host = $('three'), renderer = new THREE.WebGLRenderer({ antialias: true });
+renderer.setPixelRatio(Math.min(devicePixelRatio, 2)); renderer.setClearColor(0x1c1a17); host.append(renderer.domElement);
+const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(35, 1, 1, 5000); camera.up.set(0, 0, 1);
+const controls = new THREE.OrbitControls(camera, renderer.domElement); controls.enableDamping = true;
+scene.add(new THREE.HemisphereLight(0xffffff, 0x444444, 0.55));
+const key = new THREE.DirectionalLight(0xffffff, 0.9); key.position.set(-60, -80, 120); scene.add(key);
+const fill = new THREE.DirectionalLight(0xffc27a, 0.35); fill.position.set(80, 60, 40); scene.add(fill);
+const mat = new THREE.MeshStandardMaterial({ color: 0xf2efe8, roughness: 0.75 });
+let mesh = null;
+function resize() { const w = host.clientWidth || 1, hh = host.clientHeight || 1; renderer.setSize(w, hh, false); camera.aspect = w / hh; camera.updateProjectionMatrix(); }
+const ro = new ResizeObserver(() => { resize(); if (model && $('light').classList.contains('on')) drawLight(P(), model.h); }); ro.observe($('stage'));
+(function loop() { if (host.classList.contains('on')) { controls.update(); renderer.render(scene, camera); } requestAnimationFrame(loop); })();
+let fitted = '';
+function show3D(m, p) {
+  if (mesh) { scene.remove(mesh); mesh.geometry.dispose(); }
+  const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.BufferAttribute(m.pos, 3)); geo.setIndex(new THREE.BufferAttribute(m.idx, 1)); geo.computeVertexNormals();
+  mesh = new THREE.Mesh(geo, mat); scene.add(mesh);
+  const f = (p.curve ? 'c' : 'f') + Math.round(m.size[0]);
+  if (f !== fitted) {
+    fitted = f; const s = Math.max(...m.size);
+    controls.target.set(0, 0, m.size[2] / 2);
+    if (p.curve) camera.position.set(s * 0.5, -s * 1.9, m.size[2] * 0.9 + s * 0.3); else camera.position.set(s * 0.15, -s * 1.1, s * 1.3);
+  }
+}
+
+// ---------- update ----------
+function fmtMB(b) { return b > 1e6 ? (b / 1e6).toFixed(1) + ' MB' : Math.round(b / 1e3) + ' KB'; }
+function refresh() {
+  if (!img) return;
+  const p = P(); save();
+  const h = heights(p), m = buildMesh(p, h); m.h = h; model = m;
+  drawLight(p, h); show3D(m, p);
+  $('dims').textContent = m.size.map(v => v.toFixed(1)).join(' × ') + ' mm';
+  const rows = [['Triángulos', m.tris.toLocaleString('es')], ['Tamaño del STL', fmtMB(84 + m.tris * 50)], ['Detalle real', h.step.toFixed(2) + ' mm'], ['Grosor', `${p.tmin} – ${p.tmax} mm`]];
+  if (p.curve) rows.push(['Radio interior', (h.NX - 1) * h.step / (p.arc * Math.PI / 180) > 0 ? ((h.NX - 1) * h.step / (p.arc * Math.PI / 180)).toFixed(1) + ' mm' : '—']);
+  $('stats').innerHTML = rows.map(([a, b]) => `<dt>${a}</dt><dd>${b}</dd>`).join('');
+  const w = [];
+  if (h.step > p.step + 0.001) w.push('La imagen es muy grande para ese detalle: se usó ' + h.step.toFixed(2) + ' mm.');
+  if (p.tmin < 0.6) w.push('Menos de 0.6 mm puede salir con agujeros.');
+  $('msg').textContent = w.join(' '); $('msg').className = w.length ? 'msg warn' : 'msg';
+}
+let timer; const later = () => { clearTimeout(timer); timer = setTimeout(refresh, 180); };
+
+// ---------- STL ----------
+function stlBlob(m) {
+  const n = m.tris, buf = new ArrayBuffer(84 + n * 50), dv = new DataView(buf), P_ = m.pos, I = m.idx;
+  const head = 'Litofania 3D'; for (let i = 0; i < head.length; i++) dv.setUint8(i, head.charCodeAt(i));
+  dv.setUint32(80, n, true);
+  for (let t = 0, o = 84; t < n; t++, o += 50) {
+    const a = I[t * 3] * 3, b = I[t * 3 + 1] * 3, c = I[t * 3 + 2] * 3;
+    const ux = P_[b] - P_[a], uy = P_[b + 1] - P_[a + 1], uz = P_[b + 2] - P_[a + 2], vx = P_[c] - P_[a], vy = P_[c + 1] - P_[a + 1], vz = P_[c + 2] - P_[a + 2];
+    let nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx; const l = Math.hypot(nx, ny, nz) || 1;
+    dv.setFloat32(o, nx / l, true); dv.setFloat32(o + 4, ny / l, true); dv.setFloat32(o + 8, nz / l, true);
+    for (const [q, v] of [[0, a], [1, b], [2, c]]) { dv.setFloat32(o + 12 + q * 12, P_[v], true); dv.setFloat32(o + 16 + q * 12, P_[v + 1], true); dv.setFloat32(o + 20 + q * 12, P_[v + 2], true); }
+  }
+  return buf;
+}
+const safe = s => (s.normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/\.[^.]+$/, '').replace(/[^A-Za-z0-9]+/g, '_').replace(/^_|_$/g, '') || 'litofania').slice(0, 60);
+$('dl').addEventListener('click', async () => {
+  if (!model) return;
+  const btn = $('dl'), msg = $('msg'); btn.disabled = true; msg.className = 'msg'; msg.textContent = 'Preparando el archivo…';
+  await new Promise(r => setTimeout(r, 30));
+  try {
+    const p = P(), name = safe(imgName) + (p.curve ? '_curva' : '_plana');
+    if (!dl) {
+      const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([stlBlob(model)], { type: 'model/stl' })); a.download = name + '.stl'; document.body.append(a); a.click(); a.remove();
+      setTimeout(() => URL.revokeObjectURL(a.href), 5000); msg.textContent = 'Descargando ' + name + '.stl'; btn.disabled = false; return;
+    }
+    const zip = new JSZip(); zip.file(name + '.stl', stlBlob(model));
+    zip.file('LEEME.txt', `Litofania 3D\nForma: ${p.curve ? 'curva ' + p.arc + ' grados (viene de pie)' : 'plana (viene acostada)'}\nMedidas: ${model.size.map(v => v.toFixed(1)).join(' x ')} mm\nGrosor: ${p.tmin} a ${p.tmax} mm   Marco: ${p.border} mm\nImprimir en PLA blanco, relleno 100%.\n`);
+    const blob = await zip.generateAsync({ type: 'blob', compression: 'DEFLATE', compressionOptions: { level: 6 } });
+    if (dl) {
+      try { await dl.save({ filename: name + '.zip', data: blob }); msg.textContent = 'Listo: ' + name + '.zip'; }
+      catch (e) { msg.textContent = e && e.code === 'declined' ? 'Descarga cancelada.' : 'No se pudo descargar aquí (' + (e && e.code || 'error') + ').'; msg.className = 'msg warn'; }
+    } else {
+      const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name + '.zip'; document.body.append(a); a.click(); a.remove();
+      setTimeout(() => URL.revokeObjectURL(a.href), 5000); msg.textContent = 'Descargando ' + name + '.zip';
+    }
+  } catch (e) { console.error(e); msg.textContent = 'No se pudo generar el archivo.'; msg.className = 'msg warn'; }
+  btn.disabled = false;
+});
+
+// ---------- image input ----------
+function loadFile(f) {
+  if (!f || !/^image\//.test(f.type)) { $('msg').textContent = 'Ese archivo no es una imagen.'; $('msg').className = 'msg warn'; return; }
+  const url = URL.createObjectURL(f), im = new Image();
+  im.onload = () => { img = im; imgName = f.name; fitted = ''; $('note').textContent = f.name; refresh(); };
+  im.onerror = () => { $('msg').textContent = 'No se pudo leer la imagen.'; $('msg').className = 'msg warn'; };
+  im.src = url;
+}
+$('file').addEventListener('change', e => loadFile(e.target.files[0]));
+const stage = $('stage');
+['dragenter', 'dragover'].forEach(ev => stage.addEventListener(ev, e => { e.preventDefault(); stage.classList.add('drag'); }));
+['dragleave', 'drop'].forEach(ev => stage.addEventListener(ev, e => { e.preventDefault(); stage.classList.remove('drag'); }));
+stage.addEventListener('drop', e => loadFile(e.dataTransfer.files[0]));
+
+// ---------- controls ----------
+document.querySelectorAll('input[type=range]').forEach(r => r.addEventListener('input', () => { document.querySelector(`[data-for=${r.id}]`).value = r.value; later(); }));
+document.querySelectorAll('[data-for]').forEach(n => n.addEventListener('input', () => { if (n.value !== '') { $(n.dataset.for).value = n.value; later(); } }));
+['arc', 'tmin', 'tmax', 'border'].forEach(k => $(k).addEventListener('input', later));
+['invert', 'mirror', 'shape', 'res'].forEach(k => $(k).addEventListener('change', () => { fitted = ''; refresh(); }));
+const arcVis = () => $('arc').disabled = $('shape').value !== 'curve'; arcVis(); $('shape').addEventListener('change', arcVis);
+document.querySelector('.tabs').addEventListener('click', e => {
+  const b = e.target.closest('button'); if (!b) return;
+  document.querySelectorAll('.tabs button').forEach(x => x.setAttribute('aria-selected', x === b));
+  document.querySelectorAll('.view').forEach(v => v.classList.toggle('on', v.id === b.dataset.v));
+  resize(); if (model && b.dataset.v === 'light') drawLight(P(), model.h);
+});
+
+img = sampleImage(); imgName = 'ejemplo'; refresh();
+if (window.claude && claude.use) claude.use('downloads').then(d => { dl = d; }).catch(() => {});
+}
+</script>
+</body>
+</html>
